@@ -1,0 +1,25 @@
+# ===========================================================================
+# priorities.yaml  --  THE LIVE STEERING FILE  (Cetuximab/EGFR affinity maturation)
+# Copied into <work_dir>/control/ on first run. Edit the copy THERE while the
+# loop runs; the orchestrator re-reads it at the top of every round. This is
+# how you "inform a breakthrough" without restarting anything.
+#
+# Other controls in the same control/ directory:
+#   touch PAUSE   -> loop waits (delete to resume)
+#   touch STOP    -> loop and pilots exit gracefully
+#   drop a .fasta / .pdb into seeds/  -> injected as a refinement seed next round
+# ===========================================================================
+
+focus_note: "round 0 -- ESM-IF DMS + combinatorial, broad"
+
+objectives:
+  weights:                 # mirror examples/egfr_scfv/campaign.yaml; renormalized over present axes
+    binding: 0.50          # ESM-IF/ProteinMPNN LL + ddG_bind + ipTM   (e.g. Kd)
+    expression: 0.25       # antibody-LM plausibility + ESM-2 PLL       (e.g. mg/L)
+    stability: 0.15        # FoldX ddG_stability / ThermoMPNN           (e.g. Tm)
+    developability: 0.10   # TAP flags / AbNatiV / BioPhi
+    # ^ bump expression if great binders keep failing to express -- the parent
+    #   scFv expresses POORLY, so this is exploitable headroom (COMPETITIVE_INTEL.md).
+
+explore_fraction: 0.3      # lower to exploit the best variants harder; raise for diversity
+# round_budget is set by the campaign config (campaign.yaml); do not override here

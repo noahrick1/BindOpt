@@ -1,0 +1,78 @@
+name: core image
+
+# Builds docker/Dockerfile (the whole `bindopt` conda env, no code, no weights) and publishes it to
+# ghcr.io/<owner>/bindopt. Runs when the environment definition changes, on version tags, or by hand
+# (Actions > core image > Run workflow). Pull requests only build (no push), so a broken
+# environment.yml is caught before it is merged.
+on:
+  push:
+    branches: [main]
+    paths: [environment.yml, docker/**, .github/workflows/image.yml]
+    tags: ["v*"]
+  pull_request:
+    paths: [environment.yml, docker/**, .github/workflows/image.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/bindopt
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Free disk space (the image is ~9 GB unpacked; runners start with ~14 GB free)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force
+          df -h /
+
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to ghcr.io
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=short
+            type=ref,event=tag
+
+      - name: Build (and push, except on pull requests)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          push: ${{ github.event_name != 'pull_request' }}
+          load: ${{ github.event_name == 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=registry,ref={0}:buildcache,mode=max', env.IMAGE) || '' }}
+
+      # The image must run THIS repo's code: mount the checkout and run the regression gate plus
+      # an import check of every model the pipeline calls (CPU only; no weights needed).
+      - name: Smoke test the image against this checkout
+        run: |
+          IMG=$(echo "${{ steps.meta.outputs.tags }}" | head -n1)
+          docker pull "$IMG" 2>/dev/null || true
+          docker run --rm -v "$PWD:/repo" -w /repo "$IMG" python pipeline/selftest.py
+          docker run --rm "$IMG" python - <<'PY'
+          import torch, esm, esm.inverse_folding, torch_geometric, torch_scatter, torch_sparse, torch_cluster
+          import transformers, biotite, abnativ, Bio, pdbfixer
+          print("torch", torch.__version__, "cuda build", torch.version.cuda, "| transformers", transformers.__version__)
+          PY
+          docker run --rm "$IMG" hmmscan -h | head -2

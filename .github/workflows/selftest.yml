@@ -1,0 +1,49 @@
+name: selftest
+
+# The regression gate: the hardened mock end-to-end loop plus the unit checks.
+# Needs only Python + PyYAML (no GPU, no model weights).
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: selftest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install the only dependency of mock mode
+        run: python -m pip install pyyaml
+      - name: Byte-compile the pipeline
+        run: python -m compileall -q pipeline tools/scripts
+      - name: Selftest
+        run: python pipeline/selftest.py
+      - name: CLI smoke test
+        run: |
+          python pipeline/bindopt.py --version
+          python pipeline/bindopt.py --help
+          python pipeline/config_check.py --config examples/egfr_scfv/campaign.yaml
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Lint (real errors only, see ruff.toml)
+        run: |
+          python -m pip install ruff
+          ruff check .
+      - name: Relative links in the Markdown files
+        run: python tests/check_links.py

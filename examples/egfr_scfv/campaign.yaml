@@ -1,0 +1,108 @@
+# ===========================================================================
+# EXAMPLE CAMPAIGN -- a complete, working config: affinity maturation of a single-chain scFv
+# (example EGFR scFv, 241 aa, 9.94 nM KD) against EGFR domain III.
+#
+# This is the config of the campaign the pipeline was developed on. Use it as the reference for
+# every option; to start your own, run `bindopt init --pdb your_complex.pdb ...` (it writes a
+# validated config like this one to campaigns/<name>/) or copy config/example.yaml.
+# See examples/egfr_scfv/README.md for the walkthrough.
+# ===========================================================================
+
+mode: affinity_maturation
+
+paths:
+  work_dir: work_egfr_example
+
+parent:
+  name: cetuximab_scFv
+  # antibody_chain: the PDB chain that contains the full antibody sequence to scan/optimize.
+  # For scFvs (VH+linker+VL fused) this is one chain; for Fabs it would be the VH chain.
+  # All sequence operations (DMS scan, apply_mutations, ESM-IF, FoldX) use this chain from
+  # the complex PDB as the canonical sequence — NOT the FASTA below.
+  heavy_chain: F                                # chain F = full scFv (VH+linker+VL, 241 aa); for Fabs set to VH chain
+  vh_length: 120                                # VH residue count — AbNatiV is trained on VH-only; trim before scoring
+  light_chain: ~                                # null for scFv (no separate light chain in PDB); set to chain ID for Fabs
+  scfv_fasta: examples/egfr_scfv/antibody.fasta  # full 241-aa FASTA (matches PDB chain F 1-241 exactly)
+  parent_kd_nM: 9.94                           # measured binding affinity of the parent (informational)
+
+target:
+  name: EGFR
+  antigen_fasta: examples/egfr_scfv/antigen.fasta
+  # Use the Rosetta-relaxed WT complex directly so the DMS scan, FoldX BuildModel,
+  # and all phase2 heavy scorers share the same reference geometry.
+  complex_pdb: examples/egfr_scfv/complex_relaxed.pdb
+  pdb_id: 1YY9
+  epitope: domain_III
+  antigen_chain: A                             # EGFR chain in the complex PDB
+
+constraints:
+  min_mutations: 5                # fewest mutations per design (this campaign was run under a >=5 rule; 1-3 is common elsewhere)
+  max_mutations: 15               # raised from 12: top-200 all hit cap, 225 unused beneficial singles remain
+  allow_framework: true           # framework mutations matter as much as CDR ones: scan the whole chain
+  allow_cdr: true
+  optimization_modes:
+    - {name: framework_preserve_cdr, weight: 0.6}
+    - {name: cdr_and_framework, weight: 0.4}
+  prefer_positions: []
+
+# ----- pipeline: propose -> phase1 (cheap) -> phase2 (structure) -----------
+pipeline:
+  # ---- ROUND 0: landscape-mapping mode (ESM-IF DMS, no heavy scoring) ----
+  # Goal: map the WT fitness landscape, not select winners.
+  # Retain everything; gate only on mutation count (min_mutations).
+  propose:
+    methods: [esmif_dms]
+    esmif_dms:
+      keep_better_than_wt: true            # EXPLOIT: combine beneficial singles only
+      combo_sizes: [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+      exclude_positions: [119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134]  # full linker AGGGGSGGGGSGGGGS (resnums 119-134)
+      repeats_per_combo: 8
+    candidates_per_round: 500
+  phase1_filter:
+    plausibility: []
+    cheap_binding_proxy: none
+    keep_top_fraction: 1.0
+    add_wt_keep_fraction: 0.7      # soft filter: keep top 70% by additive ESM-IF ΔLL
+    esmif_min_percentile: 0.0      # ESM-IF pre-screen removed from propose; add_wt is the ranking signal
+  # Funnel scheduling: phase1 stores all survivors ranked by cheap signals;
+  # orchestrator injects phase2 tasks best-first in batches of phase2_batch_size.
+  phase2_batch_size: 5000          # max designs to inject per scheduling cycle (actual inject = min(batch, cap - in_flight))
+  phase2_max_queued: 5000          # hard cap on designs simultaneously in phase2_queued
+  phase2_per_task: 50              # variants per phase2_batch SLURM task (one FoldX BuildModel call)
+  use_backbone_relax: false        # set true to run Rosetta window relax before ESM-IF rescoring
+  use_stabddg: true                # StaB-ddG binding-affinity signal (tools/StaB-ddG submodule, GPU); false = off
+  refinement_top_k: 10            # top-K phase2 winners to seed refinements from each cycle
+  refinement_cycle_s: 300         # how often to check for new winners and seed extensions
+  crossover_per_cycle: 20         # crossover variants to generate per refinement cycle (pairs of top-K winners)
+  phase2_score:
+    affinity_ranker: [esmif_ll, proteinmpnn_ll]
+    use_proteinmpnn_wt: true               # add ProteinMPNN as 2nd ranker in landscape batch
+    gate_metrics: [esm2_pll]
+    selection: pareto
+  surrogate_embedding: antiberta2
+
+objectives:
+  weights:
+    binding_wt:    0.50           # WT EGFR affinity — ESM-IF/ProtMPNN LL + ddg_bind + ipTM
+    expression:    0.25           # AntiBERTa2 plausibility + ESM-2 PLL
+    stability:     0.15           # FoldX ddg_stability / ThermoMPNN
+    developability: 0.10          # AbNatiV nativeness
+  filters:
+    min_mutations: 5
+    max_mutations: 15
+    ddg_bind_max: 999.0           # disabled in landscape round
+    plausibility_min_percentile: 0.2   # refine phase: keep top 80%, triggers per-variant heavy scoring
+
+sites:
+  default:   # any name works: the active site is `site:` if set, else "rosa", else the first entry
+    max_gpu_pilots: 12
+    max_cpu_pilots: 2
+    foldx_binary: ""   # path to the licensed FoldX binary, or leave empty and export BL_FOLDX_BINARY
+
+round_budget: 10000            # large propose pool; phase2 budget controlled by phase2_batch_size
+max_variants_per_task: 10000  # one propose task per round; no ESM-IF pre-screen so one GPU is fast enough
+explore_fraction: 1.0         # seed_round does explore only; refinement driven by scheduling cycle
+refine_top_k: 10              # fallback if pipeline.refinement_top_k absent
+seed_expand: 5                # extend-seed variants per winner per refinement cycle
+round_timeout_s: 86400        # 24h: funnel runs propose+phase1 fast, phase2 drains continuously
+focus_note: "funnel pipeline -- relaxed WT reference, 10k propose pool ranked by phase1, phase2 best-first with refinement seeding"

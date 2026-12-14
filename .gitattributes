@@ -1,0 +1,22 @@
+# Force LF line endings for everything: this repo RUNS on Linux clusters.
+# Without this, a Windows clone can write CRLF into the shell/sbatch scripts and
+# bash fails with "/bin/bash^M: bad interpreter". LF everywhere keeps it portable.
+* text=auto eol=lf
+
+# Scripts that the cluster executes directly — never CRLF.
+*.sh      text eol=lf
+*.sbatch  text eol=lf
+*.py      text eol=lf
+*.yaml    text eol=lf
+*.yml     text eol=lf
+*.md      text eol=lf
+
+# Binary artifacts (also gitignored, but mark them so git never munges them).
+*.sif     binary
+*.simg    binary
+*.pt      binary
+*.pth     binary
+*.ckpt    binary
+*.safetensors binary
+*.npz     binary
+*.pkl     binary

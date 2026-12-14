@@ -1,0 +1,101 @@
+# ===========================================================================
+# demo.yaml -- a small REAL campaign you can run end to end in about 1 hour on one A100 (measured: 34-58 min).
+#
+# example EGFR scFv vs EGFR domain III (the example complex shipped next to this file), one round,
+# ~145 designs, every model including per-variant scoring + refinement. FoldX is optional.
+#
+#   python pipeline/orchestrator.py --config examples/egfr_scfv/demo.yaml --rounds 1 --scheduler local   # one GPU box
+#   python pipeline/orchestrator.py --config examples/egfr_scfv/demo.yaml --rounds 1                      # SLURM pilots
+#
+# Output: work_demo/leaderboard.csv  (work_demo/ is git-ignored)
+# ===========================================================================
+mode: affinity_maturation
+
+paths:
+  work_dir: work_demo
+
+parent:
+  name: cetuximab_scFv
+  heavy_chain: F
+  vh_length: 120
+  light_chain: ~
+  scfv_fasta: examples/egfr_scfv/antibody.fasta
+  parent_kd_nM: 9.94
+
+target:
+  name: EGFR
+  antigen_fasta: examples/egfr_scfv/antigen.fasta
+  complex_pdb: examples/egfr_scfv/complex_relaxed.pdb
+  pdb_id: 1YY9
+  epitope: domain_III
+  antigen_chain: A
+
+constraints:
+  min_mutations: 5
+  max_mutations: 15
+  allow_framework: true
+  allow_cdr: true
+  optimization_modes:
+    - {name: framework_preserve_cdr, weight: 0.6}
+    - {name: cdr_and_framework, weight: 0.4}
+  prefer_positions: []
+
+pipeline:
+  propose:
+    methods: [esmif_dms]
+    esmif_dms:
+      keep_better_than_wt: true
+      combo_sizes: [5, 6, 7, 8]
+      exclude_positions: [119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134]
+      repeats_per_combo: 2
+    candidates_per_round: 200
+  phase1_filter:
+    plausibility: []
+    cheap_binding_proxy: none
+    keep_top_fraction: 1.0
+    add_wt_keep_fraction: 0.7
+    esmif_min_percentile: 0.0
+  phase2_batch_size: 60
+  phase2_max_queued: 120
+  phase2_per_task: 10
+  use_backbone_relax: false
+  refinement_top_k: 5
+  refinement_cycle_s: 120
+  crossover_per_cycle: 5
+  phase2_score:
+    affinity_ranker: [esmif_ll, proteinmpnn_ll]
+    use_proteinmpnn_wt: true
+    gate_metrics: [esm2_pll]
+    selection: pareto
+  surrogate_embedding: antiberta2
+
+objectives:
+  weights:
+    binding_wt: 0.50
+    expression: 0.25
+    stability: 0.15
+    developability: 0.10
+  filters:
+    min_mutations: 5
+    max_mutations: 15
+    ddg_bind_max: 999.0
+    plausibility_min_percentile: 0.2   # > 0 -> per-variant mode: full signal ensemble
+
+sites:
+  default:
+    # scheduler: local     # run the workers on this machine instead of submitting SLURM pilots
+    # gpus: [0]            # (local) GPU indices to use; default: every GPU nvidia-smi sees
+    max_gpu_pilots: 2      # (slurm) pilots submitted at most; with `local`, caps the GPUs used
+    max_cpu_pilots: 1
+    foldx_binary: ""       # path to the licensed FoldX binary, or export $BL_FOLDX_BINARY
+    sbatch_args:           # (slurm) override the #SBATCH defaults of slurm/pilot_*.sbatch
+      gpu: "--time=03:00:00"
+      cpu: "--time=03:00:00"
+
+round_budget: 200
+max_variants_per_task: 200
+explore_fraction: 1.0
+refine_top_k: 5
+seed_expand: 3
+round_timeout_s: 7200
+focus_note: "demo campaign"

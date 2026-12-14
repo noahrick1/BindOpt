@@ -1,0 +1,119 @@
+# ===========================================================================
+# BindOpt example campaign config
+#
+# Copy this to campaigns/<name>/campaign.yaml and adapt it (or let `bindopt init` write one for you).
+# A fully worked, runnable example is in examples/egfr_scfv/.
+# All models run from the single `bindopt` conda env (environment.yml); the only
+# machine-specific setting is the FoldX binary below (or $BL_FOLDX_BINARY).
+#
+# Docs: docs/PIPELINE.md, docs/INSTALL.md
+# ===========================================================================
+
+mode: affinity_maturation   # affinity_maturation | denovo (planned)
+
+paths:
+  work_dir: work_campaign1  # output directory (created automatically)
+
+# ---------------------------------------------------------------------------
+# Parent antibody
+# ---------------------------------------------------------------------------
+parent:
+  name: my_antibody
+  # heavy_chain: PDB chain containing the antibody sequence to optimise.
+  # For scFvs (VH+linker+VL fused) this is one chain.
+  # For Fabs set to the VH chain; set light_chain to the VL chain.
+  heavy_chain: H
+  vh_length: 120              # residues in VH — AbNatiV is VH-only; set from ANARCI/Kabat
+  light_chain: ~              # null for scFv; set to chain ID for Fab VL chain
+  scfv_fasta: campaigns/my_ab/antibody.fasta   # full antibody sequence (including any PDB-missing residues)
+  parent_kd_nM: ~            # measured KD in nM if known; informational only
+
+# ---------------------------------------------------------------------------
+# Target antigen
+# ---------------------------------------------------------------------------
+target:
+  name: my_target
+  antigen_fasta: campaigns/my_ab/antigen.fasta
+  # Use a Rosetta-relaxed WT complex for best FoldX geometry.
+  # Run: sbatch slurm/relax_input.sbatch   (once per campaign, ~30 min)
+  # Then: python pipeline/prep_structure.py --pdb campaigns/my_ab/complex_relaxed.pdb ...
+  complex_pdb: campaigns/my_ab/complex_relaxed.pdb
+  antigen_chain: A            # antigen chain in the complex PDB
+
+# ---------------------------------------------------------------------------
+# Design constraints
+# ---------------------------------------------------------------------------
+constraints:
+  min_mutations: 1            # lower bound on mutations vs parent
+  max_mutations: 15           # upper bound; raise if exploring high-mutation space
+  allow_framework: true       # include framework positions in DMS scan
+  allow_cdr: true
+
+# ---------------------------------------------------------------------------
+# Pipeline scheduling
+# ---------------------------------------------------------------------------
+pipeline:
+  propose:
+    methods: [esmif_dms]
+    esmif_dms:
+      keep_better_than_wt: true       # exploit mode: combine beneficial singles only
+                                      # set false for landscape mapping (keep all)
+      combo_sizes: [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+      # exclude_positions: linker/constant-domain PDB resnums that must not be mutated.
+      # Identify these from the PDB before running: python pipeline/structure.py --pdb ...
+      exclude_positions: []
+      repeats_per_combo: 8
+    candidates_per_round: 500
+
+  phase1_filter:
+    keep_top_fraction: 1.0
+    add_wt_keep_fraction: 0.7   # keep top 70% by additive ESM-IF ΔLL
+
+  phase2_batch_size: 500        # designs injected per scheduling cycle
+  phase2_max_queued: 1000       # max designs in phase2_queued at once
+  phase2_per_task: 50           # variants per SLURM phase2 task
+  use_stabddg: true             # StaB-ddG binding-affinity signal (tools/StaB-ddG submodule; predicts ddG_bind
+                                # from the wild-type complex, about 0.2 s per mutation on a GPU); false = off
+  refinement_top_k: 10          # top-K winners to seed extend_seed refinements
+  refinement_cycle_s: 300       # seconds between refinement injection cycles
+
+  phase2_score:
+    affinity_ranker: [esmif_ll, proteinmpnn_ll]
+    use_proteinmpnn_wt: true
+
+# ---------------------------------------------------------------------------
+# Scoring objectives
+# ---------------------------------------------------------------------------
+objectives:
+  weights:
+    binding_wt:    0.50    # complex affinity (ESM-IF LL, ProteinMPNN LL, FoldX ddg_bind, ipTM)
+    expression:    0.25    # sequence plausibility (ESM-2 pll)
+    stability:     0.15    # ΔΔG stability (ThermoMPNN + FoldX ddg_stab)
+    developability: 0.10   # framework nativeness (AbNatiV)
+  filters:
+    min_mutations: 1
+    max_mutations: 15
+    ddg_bind_max: 999.0    # set e.g. 0.0 to require tighter-than-WT as a hard gate
+    plausibility_min_percentile: 0.20   # keep top 80% by ESM-2 pll in refine phase
+
+# ---------------------------------------------------------------------------
+# Cluster / site config
+# Optional env vars (see pipeline/common.py): BL_PYTHON, BL_CACHE, BL_OFFLINE, ...
+# ---------------------------------------------------------------------------
+sites:
+  default:
+    max_gpu_pilots: 4
+    max_cpu_pilots: 2
+    # foldx_binary: /path/to/foldx    # FoldX 5 (academic licence); or export BL_FOLDX_BINARY
+    # Cluster-specific sbatch options for the auto-submitted pilots (override the #SBATCH lines in
+    # slurm/pilot_gpu.sbatch / pilot_cpu.sbatch):
+    # sbatch_args:
+    #   gpu: "--partition=gpu --gres=gpu:a100:1 --time=24:00:00"
+    #   cpu: "--partition=cpu"
+
+round_budget: 5000
+max_variants_per_task: 5000
+explore_fraction: 1.0
+seed_expand: 5
+round_timeout_s: 86400
+focus_note: "initial affinity maturation campaign"

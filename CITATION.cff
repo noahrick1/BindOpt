@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use BindOpt in your work, please cite it as below."
+title: "BindOpt: an autonomous antibody affinity-maturation pipeline"
+abstract: >-
+  BindOpt optimizes an existing antibody against a target by combinatorial mutation
+  sampling guided by ESM-IF deep-mutational scanning, then scores candidates with an
+  ensemble of inverse-folding, physics-based and language-model scorers and returns
+  a diverse shortlist for testing in the lab.
+type: software
+version: 0.1.0
+date-released: 2026-12-14
+license: MIT
+authors:
+  - family-names: Rickermann
+    given-names: Noah
+repository-code: "https://github.com/noahrick1/BindOpt"
+keywords:
+  - antibody
+  - affinity maturation
+  - protein design
+  - ESM-IF
+  - ProteinMPNN
+  - StaB-ddG

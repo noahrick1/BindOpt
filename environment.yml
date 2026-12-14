@@ -1,0 +1,51 @@
+# BindOpt — the ONE conda environment for the whole pipeline.
+#
+#   conda env create -f environment.yml          # creates env "bindopt"
+#   conda activate bindopt
+#
+# Runs: orchestrator/worker, ESM-IF (DMS + complex LL), ESM-2, ProteinMPNN,
+#       ThermoMPNN, AbNatiV (needs hmmscan), AntiBERTa2 (transformers).
+# Not included (optional, separate): PyRosetta (licence-gated; only for the
+# one-time input relax) and Boltz (disabled in the pipeline).
+#
+# CUDA wheels: cu124 (A100/L40/H100 with driver >= 525). For a different CUDA
+# change the two cu124 / torch-2.5.0+cu124 URLs below, nothing else.
+name: bindopt
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - python=3.10
+  - pip
+  - git              # pip installs fair-esm from GitHub
+  - numpy<2          # fair-esm / biotite 0.40 / PyG wheels are built against numpy 1.x
+  - scipy
+  - pandas
+  - pyyaml
+  - biopython
+  - tqdm             # StaB-ddG progress bars (imported unconditionally)
+  - omegaconf        # ThermoMPNN config
+  - einops
+  - hmmer            # provides hmmscan, required by AbNatiV
+  - anarci           # antibody numbering, required by AbNatiV (bioconda)
+  - freesasa         # AbNatiV dependency: no wheel exists, pip would compile it (needs gcc); conda ships it prebuilt
+  - pdbfixer         # pipeline/prep_structure.py (pulls in openmm)
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu124
+      - --find-links https://data.pyg.org/whl/torch-2.5.0+cu124.html
+      # torch is pinned to 2.5.x: ThermoMPNN/pytorch_lightning import chains break on
+      # torch >= 2.12, and the PyG wheels below only exist for specific torch builds.
+      - torch==2.5.1
+      - numpy==1.26.4           # biotite 0.40 (ESM-IF) is compiled against numpy 1.x; pip would otherwise pull numpy 2
+      # ESM-IF1 (incl. esm.inverse_folding.multichain_util) + ESM-2. Pinned to the exact GitHub
+      # commit the original campaign ran on (reports 2.0.1; PyPI only goes up to 2.0.0).
+      - fair-esm @ git+https://github.com/facebookresearch/esm.git@2b369911bb5b4b0dda914521b9475cad1656b2ac
+      - biotite==0.40.0          # ESM-IF structure I/O
+      - torch-geometric==2.6.1   # ESM-IF GVP layers
+      - torch-scatter
+      - torch-sparse
+      - torch-cluster
+      - transformers==5.9.0      # AntiBERTa2; newer releases (>= 5.10) require torch >= 2.6
+      - rjieba                   # RoFormer tokenizer used by AntiBERTa2
+      - abnativ                  # VH nativeness

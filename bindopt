@@ -1,0 +1,9 @@
+#!/usr/bin/env python3
+"""Entry point: `./bindopt <command>` from anywhere (see `./bindopt --help`)."""
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "pipeline"))
+import bindopt  # noqa: E402  (pipeline/bindopt.py)
+
+sys.exit(bindopt.main())

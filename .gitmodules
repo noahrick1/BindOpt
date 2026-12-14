@@ -1,0 +1,9 @@
+[submodule "tools/ThermoMPNN"]
+	path = tools/ThermoMPNN
+	url = https://github.com/Kuhlman-Lab/ThermoMPNN.git
+[submodule "tools/ProteinMPNN"]
+	path = tools/ProteinMPNN
+	url = https://github.com/dauparas/ProteinMPNN.git
+[submodule "tools/StaB-ddG"]
+	path = tools/StaB-ddG
+	url = https://github.com/LDeng0205/StaB-ddG.git
