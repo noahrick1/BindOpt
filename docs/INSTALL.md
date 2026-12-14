@@ -59,8 +59,8 @@ Details worth knowing:
 
 ## B. conda
 
-BindOpt needs **one conda environment** (`bindopt`), **two git submodules** (ProteinMPNN,
-ThermoMPNN) and, optionally, a **FoldX binary**. The core models share that one environment.
+BindOpt needs **one conda environment** (`bindopt`), **three git submodules** (ProteinMPNN,
+ThermoMPNN, StaB-ddG) and, optionally, a **FoldX binary**. The core models share that one environment.
 
 ```bash
 git clone --recurse-submodules https://github.com/noahrick1/BindOpt.git
@@ -83,7 +83,7 @@ the image, the conda env of §1 is already inside it).
 |---|---|
 | OS | Linux x86-64 (developed on a SLURM cluster; the mock mode runs anywhere with Python 3.10+) |
 | Tools | `git` ≥ 2.13 (submodules), `conda` or `mamba` |
-| Disk | ~7.5 GB for the env, ~9 GB for model weights (AbNatiV alone is ~5.6 GB; ESM ~2.2 GB, Hugging Face ~0.8 GB), ~0.3 GB for the two submodules |
+| Disk | ~7.5 GB for the env, ~9 GB for model weights (AbNatiV alone is ~5.6 GB; ESM ~2.2 GB, Hugging Face ~0.8 GB), ~0.3 GB for the three submodules |
 | GPU | recommended for real campaigns (ESM-IF/ESM-2 scoring); not needed for mock mode, `selftest.py` or `verify_real.py` |
 | Network | needed once, to fetch weights (`fetch_weights.py`); compute nodes can stay offline |
 | Optional | FoldX 5 binary (licensed), PyRosetta (licensed) — see §3 and §5 |

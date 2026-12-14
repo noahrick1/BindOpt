@@ -51,7 +51,7 @@ the config against your files before it creates anything or submits a job. **Ful
 [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).**
 
 No GPU yet? `./bindopt demo --mock` and `python pipeline/selftest.py` run the whole loop with fake
-scores using only Python + PyYAML.
+scores using only Python + PyYAML (clone with `--recurse-submodules`; the config check wants the StaB-ddG checkpoint).
 
 ## Sample output
 
