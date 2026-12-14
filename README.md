@@ -56,7 +56,7 @@ scores using only Python + PyYAML.
 ## Sample output
 
 `./bindopt report` writes `report.md` (a run summary, warnings, a suggested slate with different mutation
-sets, the top designs), `top_designs.csv` and `designs.fasta`. An example (from the mock demo: fake scores, real layout) is in
+sets, the top designs), `top_designs.csv` and `designs.fasta`. An example from a real demo run is in
 [`examples/egfr_scfv/sample_report/`](examples/egfr_scfv/sample_report/); how to read it is in the [FAQ](docs/FAQ.md).
 
 ## Where it runs

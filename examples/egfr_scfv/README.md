@@ -54,7 +54,7 @@ full config; both git-ignored):
 **What to expect.** The demo (`demo.yaml`) is a few small rounds and takes about an hour on one GPU; it
 is meant to show the moving parts, not to find the best variants (the full `campaign.yaml` runs many more
 rounds). Without a FoldX binary the FoldX signals are absent and the score renormalizes over the rest; the
-report says so. An example report (made with `--mock`, so fake scores and real layout) is in [`sample_report/`](sample_report/).
+report says so. An example report from a real demo run is in [`sample_report/`](sample_report/).
 
 Each design gets a weighted score over four axes (binding, expression, stability, developability);
 see [`docs/PIPELINE.md`](../../docs/PIPELINE.md) §5. The scores are model predictions: **a high score is a
