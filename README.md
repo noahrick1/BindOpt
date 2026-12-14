@@ -10,11 +10,11 @@ combinations of them are sampled, and an ensemble of inverse-folding (ESM-IF, Pr
 physics-based (FoldX, optional) and language-model scorers scores the result. It runs unattended on a
 **SLURM cluster or on a single GPU machine**, and any antibody + target complex PDB works as input.
 
-| You get | You do not get |
-|---|---|
-| mutation lists and full sequences of candidate variants, with the signals behind each score | a validated ranking or a predicted KD: the order inside the shortlist is not reliable |
-| a suggested slate of about 12 designs with different mutation sets | a lab result: BindOpt has been tested on public measured data only |
-| a one-command workflow: `init`, `doctor`, `run`, `status`, `report` | a tool that runs without a GPU: real campaigns need one NVIDIA GPU (`--mock` fakes the models to try the loop) |
+**You provide** a PDB of the antibody bound to its target (one NVIDIA GPU, or a SLURM cluster).
+**You get** mutation lists and full sequences of candidate variants with the signals behind each score,
+a suggested slate of about 12 designs with different mutation sets, and a one-command workflow
+(`init`, `doctor`, `run`, `status`, `report`). The scores are model predictions, so treat the output as a
+shortlist to test, not a ranking of binding strength (see [Validation and limitations](#validation-and-limitations)).
 
 > **Status:** *optimize* mode is implemented; a complete worked campaign (an EGFR-binding scFv vs.
 > EGFR domain III) ships in [`examples/egfr_scfv/`](examples/egfr_scfv/). *De novo* binder design
